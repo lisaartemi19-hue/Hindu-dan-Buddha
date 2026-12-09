@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Museum Virtual Hindu-Buddha Nusantara — SMAN 5 TJT</title>
+  <!-- Tailwind CSS untuk UI & Responsivitas -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js untuk Ruang Museum Virtual 3D -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Cinzel & Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: #140d08;
+    }
+    .font-heritage { font-family: 'Cinzel', serif; }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    /* Custom scrollbar untuk panel informasi artefak */
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(120, 53, 15, 0.1); border-radius: 8px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #b45309; border-radius: 8px; }
+    
+    @keyframes floatPulse {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .animate-float { animation: floatPulse 2.5s ease-in-out infinite; }
+  </style>
+</head>
+<body class="text-amber-50">
+
+  <!-- Container Kanvas 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Layar Pembuka (Welcome Modal) -->
+  <div id="welcome-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/90 backdrop-blur-md p-4">
+    <div class="max-w-xl w-full rounded-2xl border-2 border-amber-500/60 bg-gradient-to-b from-stone-900 via-amber-950/95 to-stone-950 p-6 sm:p-8 shadow-2xl text-center">
+      <!-- Ornamen Surya Majapahit SVG -->
+      <div class="mx-auto mb-3 w-16 h-16 flex items-center justify-center rounded-full bg-amber-500/10 border border-amber-400/50">
+        <svg width="42" height="42" viewBox="0 0 48 48" fill="none">
+          <polygon points="24,2 27,13 38,6 32,16 45,18 35,24 45,30 32,32 38,42 27,35 24,46 21,35 10,42 16,32 3,30 13,24 3,18 16,16 10,6 21,13" stroke="#f59e0b" stroke-width="1.8" fill="rgba(245,158,11,0.15)"/>
+          <circle cx="24" cy="24" r="8" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
+        </svg>
+      </div>
+      <p class="text-xs font-semibold tracking-widest text-amber-400 uppercase mb-1">SMA Negeri 5 Tanjung Jabung Timur • Sejarah Kelas X (Fase E)</p>
+      <h1 class="font-heritage text-2xl sm:text-3xl font-extrabold text-amber-100 mb-3 leading-tight">
+        MUSEUM VIRTUAL HINDU-BUDDHA NUSANTARA
+      </h1>
+      <p class="text-sm sm:text-base text-amber-200/85 mb-6 leading-relaxed">
+        Selamat datang di galeri sejarah interaktif! Jelajahi <span class="text-amber-300 font-semibold">8 stan pameran</span> mulai dari <strong>5 Teori Masuknya Hindu-Buddha</strong> hingga kejayaan <strong>7 Kerajaan Besar di Nusantara</strong> (Kutai, Tarumanegara, Sriwijaya, Melayu Jambi, Mataram Kuno, Singasari, dan Majapahit).
+      </p>
+
+      <!-- Panduan Kontrol Singkat -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left text-xs bg-black/40 border border-amber-500/30 rounded-xl p-3.5 mb-6">
+        <div class="flex items-start gap-2">
+          <span class="px-2 py-1 rounded bg-amber-600/30 text-amber-300 font-bold">🖱️ / 👆</span>
+          <div>
+            <p class="font-semibold text-amber-200">Putar Kamera</p>
+            <p class="text-amber-200/70">Geser layar untuk melihat sekeliling aula.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="px-2 py-1 rounded bg-amber-600/30 text-amber-300 font-bold">🏛️ Klik</span>
+          <div>
+            <p class="font-semibold text-amber-200">Periksa Artefak</p>
+            <p class="text-amber-200/70">Ketuk prasasti/candi atau tombol navigasi.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="px-2 py-1 rounded bg-amber-600/30 text-amber-300 font-bold">⌨️ WASD</span>
+          <div>
+            <p class="font-semibold text-amber-200">Berjalan Bebas</p>
+            <p class="text-amber-200/70">Gunakan tombol panah atau pilih tur otomatis.</p>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-enter-museum" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-bold text-base shadow-lg shadow-amber-900/50 transition transform active:scale-95 cursor-pointer">
+        Masuk ke Ruang Museum ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- HUD Atas: Judul & Progres Kunjungan -->
+  <header id="hud-top" class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none hidden">
+    <div class="pointer-events-auto flex items-center gap-3 bg-stone-950/80 backdrop-blur-md border border-amber-500/40 rounded-2xl px-4 py-2.5 shadow-lg">
+      <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-400 font-bold">
+        ❖
+      </div>
+      <div>
+        <h2 class="font-heritage text-sm sm:text-base font-bold text-amber-200 leading-none">Galeri Hindu-Buddha Nusantara</h2>
+        <p class="text-[11px] text-amber-300/75 mt-0.5">Sejarah Kelas X • SMAN 5 Tanjung Jabung Timur</p>
+      </div>
+    </div>
+
+    <!-- Indikator Progres Kunjungan & Tombol Kuis -->
+    <div class="pointer-events-auto flex items-center gap-2">
+      <div class="bg-stone-950/80 backdrop-blur-md border border-amber-500/40 rounded-2xl px-3.5 py-2 text-xs flex items-center gap-2 shadow-lg">
+        <span class="text-amber-300/80 hidden sm:inline">Artefak Dikunjungi:</span>
+        <span id="visited-counter" class="font-bold text-amber-400 text-sm">0 / 8</span>
+      </div>
+      <button id="btn-open-quiz" class="px-3.5 py-2 rounded-2xl bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs sm:text-sm shadow-lg transition cursor-pointer flex items-center gap-1.5">
+        <span>📝</span> <span>Uji Pemahaman</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Petunjuk Hover / Tooltip Singkat di Tengah Atas -->
+  <div id="hover-hint" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div class="bg-amber-950/95 border border-amber-400 text-amber-100 text-xs sm:text-sm font-medium px-4 py-1.5 rounded-full shadow-xl">
+      Klik untuk mengamati: <span id="hover-title" class="font-bold text-amber-300">Prasasti Yupa</span>
+    </div>
+  </div>
+
+  <!-- Navigasi Bawah: Tur Cepat Antar Stan Pameran -->
+  <nav id="hud-bottom" class="fixed bottom-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none hidden">
+    <div class="max-w-4xl mx-auto pointer-events-auto bg-stone-950/85 backdrop-blur-md border border-amber-500/40 rounded-2xl p-2 shadow-2xl">
+      <div class="flex items-center justify-between gap-1.5">
+        <button id="btn-prev-stan" class="p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-stone-800 hover:bg-amber-800/60 text-amber-200 text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0">
+          ◀ Sebelumnya
+        </button>
+
+        <!-- Daftar Pill Stan -->
+        <div id="station-pills" class="flex items-center gap-1.5 overflow-x-auto py-1 px-1 custom-scroll">
+          <!-- Diisi otomatis via JS -->
+        </div>
+
+        <button id="btn-next-stan" class="p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-stone-950 text-xs sm:text-sm font-bold transition cursor-pointer shrink-0">
+          Berikutnya ▶
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Panel Detail Artefak / Stan (Slide-over Card) -->
+  <aside id="info-panel" class="fixed top-16 sm:top-20 right-3 sm:right-5 bottom-20 sm:bottom-24 w-[calc(100%-1.5rem)] sm:w-[410px] z-30 bg-stone-950/95 backdrop-blur-xl border-2 border-amber-500/60 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-transform duration-300 translate-x-[120%]">
+    <!-- Header Panel -->
+    <div class="p-4 bg-gradient-to-r from-amber-950 to-stone-900 border-b border-amber-500/40 flex items-start justify-between gap-3">
+      <div>
+        <span id="panel-badge" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 mb-1">
+          Stan Pameran 01
+        </span>
+        <h3 id="panel-title" class="font-heritage text-lg sm:text-xl font-bold text-amber-100 leading-snug">
+          5 Teori Masuknya Hindu-Buddha
+        </h3>
+        <p id="panel-subtitle" class="text-xs text-amber-300/80 mt-0.5">Jalur Maritim & Akulturasi Budaya</p>
+      </div>
+      <button id="btn-close-panel" class="w-8 h-8 rounded-xl bg-stone-800 hover:bg-red-900/70 text-amber-200 flex items-center justify-center font-bold cursor-pointer shrink-0" title="Tutup Panel">
+        ✕
+      </button>
+    </div>
+
+    <!-- Konten Detail (Scrollable) -->
+    <div id="panel-body" class="p-4 sm:p-5 overflow-y-auto custom-scroll flex-1 space-y-4 text-sm text-amber-100/90 leading-relaxed">
+      <!-- Konten dinamis diisi via JS -->
+    </div>
+
+    <!-- Footer Panel -->
+    <div class="p-3 bg-stone-900/90 border-t border-amber-500/30 flex items-center justify-between gap-2">
+      <button id="panel-prev-btn" class="px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-200 text-xs font-semibold cursor-pointer">
+        ← Stan Sebelumnya
+      </button>
+      <button id="panel-next-btn" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-stone-950 text-xs font-bold cursor-pointer">
+        Lanjut ke Stan Berikutnya →
+      </button>
+    </div>
+  </aside>
+
+  <!-- Modal Kuis Evaluasi Singkat (Pengganti alert) -->
+  <div id="quiz-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-stone-950/85 backdrop-blur-md p-4">
+    <div class="max-w-lg w-full rounded-2xl border-2 border-amber-500/60 bg-stone-900 p-5 sm:p-6 shadow-2xl flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between border-b border-amber-500/30 pb-3 mb-4">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Evaluasi Kunjungan Museum</span>
+          <h3 class="font-heritage text-lg sm:text-xl font-bold text-amber-100">Uji Pemahaman Sejarah</h3>
+        </div>
+        <button id="btn-close-quiz" class="w-8 h-8 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-200 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div id="quiz-content" class="overflow-y-auto custom-scroll space-y-4 text-sm pr-1">
+        <!-- Diisi oleh JS -->
+      </div>
+
+      <div id="quiz-footer" class="mt-4 pt-3 border-t border-amber-500/30 flex items-center justify-between">
+        <span id="quiz-score-text" class="text-xs font-semibold text-amber-300">Pilih jawaban terbaik untuk setiap soal.</span>
+        <button id="btn-submit-quiz" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs sm:text-sm cursor-pointer">
+          Periksa Jawaban
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATA MATERI KURIKULUM SEJARAH KELAS X (FASE E) - 8 STAN PAMERAN
+    // =========================================================================
+    const EXHIBITS = [
+      {
+        id: 0,
+        shortName: "Teori Masuk",
+        badge: "Stan 01 • Gerbang Awal",
+        title: "5 Teori Masuknya Hindu-Buddha",
+        subtitle: "Jalur Perdagangan Maritim & Peran Local Genius",
+        era: "Abad ke-1 hingga ke-4 Masehi",
+        location: "Jalur Rempah & Selat Malaka",
+        artifactType: "globe_scroll",
+        position: { x: 0, z: -13 },
+        cameraOffset: { x: 0, y: 2.3, z: -7.2 },
+        color: 0xd97706,
+        summary: "Masuknya agama dan kebudayaan Hindu-Buddha ke Nusantara berlangsung damai melalui jalur pelayaran dan perdagangan internasional (memanfaatkan angin muson).",
+        highlights: [
+          { label: "Teori Brahmana (J.C. van Leur)", desc: "Dibawa oleh kaum pendeta/brahmana atas undangan penguasa lokal. Diperkuat bukti penggunaan bahasa Sanskerta dan huruf Pallawa pada prasasti awal." },
+          { label: "Teori Ksatria (C.C. Berg)", desc: "Dibawa oleh bangsawan/prajurit India yang melarikan diri akibat konflik politik lalu mendirikan koloni di Nusantara." },
+          { label: "Teori Waisya (N.J. Krom)", desc: "Dibawa oleh para pedagang India yang menetap sementara menunggu perubahan angin muson dan berinteraksi dengan masyarakat lokal." },
+          { label: "Teori Sudra (van Faber)", desc: "Dibawa oleh kaum pekerja kasar/migran India yang mencari penghidupan baru di luar India." },
+          { label: "Teori Arus Balik (F.D.K. Bosch)", desc: "Masyarakat Nusantara (local genius) aktif pergi belajar agama ke India (seperti ke Nalanda), lalu pulang menyebarkan dan menyesuaikannya dengan budaya lokal." }
+        ],
+        keyTakeaway: "Bangsa Indonesia tidak pasif, melainkan menyaring budaya India melalui proses akulturasi tanpa menghilangkan kepribadian asli Nusantara."
+      },
+      {
+        id: 1,
+        shortName: "Kutai",
+        badge: "Stan 02 • Kerajaan Tertua",
+        title: "Kerajaan Kutai (Martadipura)",
+        subtitle: "Tonggak Awal Zaman Sejarah di Indonesia",
+        era: "Sekitar Abad ke-4 Masehi",
+        location: "Tepian Sungai Mahakam, Muara Kaman, Kalimantan Timur",
+        artifactType: "yupa",
+        position: { x: 9.2, z: -9.2 },
+        cameraOffset: { x: 5.2, y: 2.2, z: -5.2 },
+        color: 0xb45309,
+        summary: "Kerajaan Kutai merupakan kerajaan bercorak Hindu tertua di Indonesia yang menandai berakhirnya masa praaksara karena ditemukannya bukti tertulis pertama.",
+        highlights: [
+          { label: "Raja Terkenal", desc: "Kudungga (pendiri, masih memakai nama asli Nusantara), Aswawarman (Wamsakarta), dan Mulawarman (puncak kejayaan; menyedekahkan 20.000 ekor sapi kepada kaum Brahmana)." },
+          { label: "Corak Ekonomi", desc: "Perdagangan sungai dan peternakan/agraris di sepanjang aliran Sungai Mahakam." },
+          { label: "Bukti Peninggalan", desc: "7 buah Prasasti Yupa (tiang batu pengikat hewan kurban) bertuliskan huruf Pallawa dan bahasa Sanskerta." }
+        ],
+        keyTakeaway: "Nama 'Kudungga' membuktikan bahwa penerimaan budaya Hindu dari India tetap mempertahankan identitas budaya lokal."
+      },
+      {
+        id: 2,
+        shortName: "Tarumanegara",
+        badge: "Stan 03 • Agraris Jawa Barat",
+        title: "Kerajaan Tarumanegara",
+        subtitle: "Pelopor Infrastruktur Pengendalian Banjir & Irigasi",
+        era: "Abad ke-4 hingga ke-7 Masehi",
+        location: "Lembah Sungai Citarum, Jawa Barat",
+        artifactType: "prasasti_footprint",
+        position: { x: 13, z: 0 },
+        cameraOffset: { x: 7.4, y: 2.2, z: 0 },
+        color: 0x059669,
+        summary: "Kerajaan Hindu tertua di Pulau Jawa yang berkembang pesat di bawah kepemimpinan Raja Purnawarman yang sangat peduli pada kesejahteraan rakyat.",
+        highlights: [
+          { label: "Raja Terkenal", desc: "Raja Purnawarman (sosok pemimpin gagah berani yang telapak kakinya diabadikan pada Prasasti Ciaruteun sebagai penjelmaan Dewa Wisnu)." },
+          { label: "Corak Ekonomi", desc: "Agraris (pertanian sawah) yang ditopang jaringan perdagangan pesisir utara Jawa." },
+          { label: "Bukti Peninggalan", desc: "Prasasti Tugu (menceritakan penggalian Sungai Gomati sepanjang ±11–12 km dalam 21 hari untuk mencegah banjir), Prasasti Ciaruteun, Kebon Kopi, dan Jambu." }
+        ],
+        keyTakeaway: "Pembangunan saluran air Sungai Gomati menjadi bukti kecerdasan tata kelola lingkungan dan ketahanan pangan sejak abad ke-5 M."
+      },
+      {
+        id: 3,
+        shortName: "Sriwijaya",
+        badge: "Stan 04 • Kemaharajaan Maritim",
+        title: "Kerajaan Sriwijaya",
+        subtitle: "Penguasa Jalur Laut & Pusat Pendidikan Buddha Asia Tenggara",
+        era: "Abad ke-7 hingga ke-13 Masehi",
+        location: "Tepian Sungai Musi, Palembang, Sumatra Selatan",
+        artifactType: "ship_monument",
+        position: { x: 9.2, z: 9.2 },
+        cameraOffset: { x: 5.2, y: 2.2, z: 5.2 },
+        color: 0x0284c7,
+        summary: "Kerajaan bercorak Buddha terbesar di Nusantara yang menjelma menjadi kekuatan maritim internasional di Selat Malaka.",
+        highlights: [
+          { label: "Raja Terkenal", desc: "Dapunta Hyang Sri Jayanasa (pendiri) dan Balaputradewa (puncak kejayaan abad ke-9 M; menjalin diplomasi dengan Raja Devapaladewa di Nalanda, India)." },
+          { label: "Corak Ekonomi", desc: "Kerajaan Maritim — menguasai jalur pelayaran Selat Malaka dan Selat Sunda serta memungut bea cukai kapal dagang internasional." },
+          { label: "Bukti Peninggalan", desc: "Prasasti Kedukan Bukit (682 M), Talang Tuo (pembuatan taman Sriksetra untuk rakyat), Kota Kapur, Telaga Batu, serta catatan pendeta Tiongkok I-Tsing." }
+        ],
+        keyTakeaway: "Armada laut yang tangguh dan investasi di bidang pendidikan menjadikan Sriwijaya disegani sebagai pusat keilmuan Buddha dunia."
+      },
+      {
+        id: 4,
+        shortName: "Melayu (Jambi)",
+        badge: "Stan 05 • Warisan Bumi Sepucuk Jambi",
+        title: "Kerajaan Melayu (Jambi)",
+        subtitle: "Peradaban Sungai Batanghari & Kompleks Candi Muaro Jambi",
+        era: "Abad ke-7 & Bangkit Kembali Abad ke-11–14 M",
+        location: "Aliran Sungai Batanghari, Muaro Jambi & Dharmasraya",
+        artifactType: "candi_muaro_jambi",
+        position: { x: 0, z: 13 },
+        cameraOffset: { x: 0, y: 2.3, z: 7.2 },
+        color: 0xd97706,
+        summary: "Kerajaan penting di pesisir timur Sumatra yang memiliki ikatan sejarah erat dengan masyarakat Jambi melalui peninggalan kompleks percandian Buddha terluas di Asia Tenggara.",
+        highlights: [
+          { label: "Raja Terkenal", desc: "Srimat Trailokyaraja Maulibhusana Warmadewa, Srimat Tribhuwanaraja Mauli Warmadewa (menjalin persahabatan Ekspedisi Pamalayu dengan Singasari), dan Adityawarman." },
+          { label: "Corak Ekonomi", desc: "Perdagangan hasil hutan bernilai tinggi (damar, kapur barus, emas) melalui jalur sungai Batanghari menuju Selat Malaka." },
+          { label: "Bukti Peninggalan", desc: "Kompleks Percandian Muaro Jambi (Candi Tinggi, Candi Gumpung, Candi Kedaton), Prasasti Padang Roco, Prasasti Grahi, dan Arca Amoghapasa." }
+        ],
+        keyTakeaway: "Kompleks Candi Muaro Jambi adalah bukti nyata bahwa wilayah Jambi pernah menjadi pusat pendidikan dan peradaban besar Nusantara."
+      },
+      {
+        id: 5,
+        shortName: "Mataram Kuno",
+        badge: "Stan 06 • Harmoni Dua Dinasti",
+        title: "Kerajaan Mataram Kuno (Medang)",
+        subtitle: "Toleransi Dinasti Sanjaya & Syailendra",
+        era: "Abad ke-8 hingga Awal Abad ke-10 Masehi",
+        location: "Jawa Tengah (kemudian dipindahkan Mpu Sindok ke Jawa Timur)",
+        artifactType: "borobudur_stupa",
+        position: { x: -9.2, z: 9.2 },
+        cameraOffset: { x: -5.2, y: 2.2, z: 5.2 },
+        color: 0x7c3aed,
+        summary: "Kerajaan agraris di pedalaman Jawa yang unik karena diperintah oleh dua wangsa berbeda agama secara berdampingan dan harmonis.",
+        highlights: [
+          { label: "Raja Terkenal", desc: "Raja Sanjaya (Dinasti Sanjaya - Hindu), Samaratungga (Dinasti Syailendra - Buddha), serta Rakai Pikatan yang menikahi Pramodhawardhani sebagai simbol persatuan." },
+          { label: "Corak Ekonomi", desc: "Agraris di lembah subur Jawa Tengah, lalu berkembang ke perdagangan sungai Bengawan Solo/Brantas setelah pindah ke Jawa Timur." },
+          { label: "Bukti Peninggalan", desc: "Candi Borobudur (Buddha - Dinasti Syailendra), Candi Prambanan (Hindu - Dinasti Sanjaya), Prasasti Canggal, dan Prasasti Mantyasih." }
+        ],
+        keyTakeaway: "Toleransi beragama antara Hindu dan Buddha melahirkan mahakarya arsitektur dunia yang berdiri berdampingan hingga kini."
+      },
+      {
+        id: 6,
+        shortName: "Singasari",
+        badge: "Stan 07 • Gagasan Wawasan Nusantara",
+        title: "Kerajaan Singasari",
+        subtitle: "Ekspansi Geopolitik & Ekspedisi Pamalayu",
+        era: "1222 – 1292 Masehi",
+        location: "Malang, Jawa Timur",
+        artifactType: "singasari_statue",
+        position: { x: -13, z: 0 },
+        cameraOffset: { x: -7.4, y: 2.2, z: 0 },
+        color: 0xdc2626,
+        summary: "Kerajaan bercorak sinkretisme Siwa-Buddha di Jawa Timur yang merintis gagasan penyatuan kerajaan-kerajaan Nusantara.",
+        highlights: [
+          { label: "Raja Terkenal", desc: "Ken Arok (pendiri kerajaan) dan Kertanegara (raja terbesar penggagas Cakrawala Mandala Nusantara untuk membendung ekspansi Kekaisaran Mongol)." },
+          { label: "Corak Ekonomi", desc: "Agraris di lembah Sungai Brantas yang dipadukan dengan penguasaan jalur perdagangan antarpulau." },
+          { label: "Bukti Peninggalan", desc: "Candi Singasari, Candi Jago, Candi Kidal, Arca Joko Dolog, serta catatan dalam kitab Pararaton dan Negarakertagama." }
+        ],
+        keyTakeaway: "Melalui Ekspedisi Pamalayu ke Jambi/Sumatra, Kertanegara berupaya membangun aliansi persatuan Nusantara menghadapi ancaman asing."
+      },
+      {
+        id: 7,
+        shortName: "Majapahit",
+        badge: "Stan 08 • Puncak Kejayaan Nusantara",
+        title: "Kerajaan Majapahit",
+        subtitle: "Integrasi Agraris-Maritim & Bhinneka Tunggal Ika",
+        era: "1293 – Awal Abad ke-16 Masehi",
+        location: "Trowulan, Mojokerto, Jawa Timur",
+        artifactType: "surya_majapahit",
+        position: { x: -9.2, z: -9.2 },
+        cameraOffset: { x: -5.2, y: 2.2, z: -5.2 },
+        color: 0xeab308,
+        summary: "Kerajaan Hindu-Buddha terbesar terakhir yang berhasil menyatukan hampir seluruh wilayah Nusantara di bawah panji persatuan.",
+        highlights: [
+          { label: "Raja & Tokoh Terkenal", desc: "Raden Wijaya (pendiri), Hayam Wuruk (puncak kejayaan abad ke-14 M), dan Mahapatih Gajah Mada dengan Sumpah Palapa." },
+          { label: "Corak Ekonomi", desc: "Kombinasi Agraris (lumbung beras pedalaman Jawa) dan Maritim (penguasa pelabuhan dagang Tuban, Gresik, dan Surabaya)." },
+          { label: "Bukti Peninggalan", desc: "Situs Trowulan (Candi Tikus, Gapura Bajang Ratu, Kolam Segaran), Kitab Negarakertagama (Mpu Prapanca), dan Kitab Sutasoma (Mpu Tantular)." }
+        ],
+        keyTakeaway: "Semboyan 'Bhinneka Tunggal Ika' dari Kitab Sutasoma menjadi fondasi filosofis persatuan dalam keberagaman bangsa Indonesia."
+      }
+    ];
+
+    const QUIZ_QUESTIONS = [
+      {
+        q: "1. Prasasti Yupa di Kerajaan Kutai ditulis menggunakan huruf Pallawa dan bahasa Sanskerta yang hanya dikuasai kaum terpelajar agama Hindu. Fakta ini paling kuat mendukung teori...",
+        options: [
+          "Teori Sudra karena dibawa oleh pekerja migran India",
+          "Teori Brahmana yang dikombinasikan dengan peran aktif masyarakat lokal (Arus Balik)",
+          "Teori Ksatria melalui penaklukan militer penuh di Kalimantan",
+          "Teori Waisya semata tanpa keterlibatan golongan pendeta"
+        ],
+        answer: 1
+      },
+      {
+        q: "2. Bukti peninggalan peradaban Buddha terbesar di Provinsi Jambi yang menjadi pusat pendidikan keagamaan pada masa Kerajaan Melayu Kuno adalah...",
+        options: [
+          "Kompleks Percandian Muaro Jambi",
+          "Candi Prambanan dan Ratu Boko",
+          "Situs Trowulan dan Candi Tikus",
+          "Prasasti Yupa di Muara Kaman"
+        ],
+        answer: 0
+      },
+      {
+        q: "3. Kebijakan Raja Purnawarman dari Kerajaan Tarumanegara yang membuktikan perhatian besar terhadap ketahanan pangan dan pencegahan banjir adalah...",
+        options: [
+          "Mengirimkan Ekspedisi Pamalayu ke Sumatra",
+          "Membangun armada laut di Selat Malaka",
+          "Penggalian saluran air Sungai Gomati sepanjang ±11–12 km dalam 21 hari (Prasasti Tugu)",
+          "Menyusun Kitab Sutasoma dan Sumpah Palapa"
+        ],
+        answer: 2
+      },
+      {
+        q: "4. Nilai kearifan sejarah utama yang tercermin dari berdampingannya Candi Borobudur (Dinasti Syailendra) dan Candi Prambanan (Dinasti Sanjaya) pada masa Mataram Kuno adalah...",
+        options: [
+          "Dominasi perdagangan maritim internasional",
+          "Toleransi beragama dan kerukunan antarumat",
+          "Sistem monopoli pajak pelabuhan laut",
+          "Persaingan militer antarkerajaan pesisir"
+        ],
+        answer: 1
+      }
+    ];
+
+    // =========================================================================
+    // 2. INISIALISASI SCENE 3D (THREE.JS) - AULA MUSEUM NUSANTARA
+    // =========================================================================
+    let scene, camera, renderer;
+    let interactiveMeshes = [];
+    let animatedArtifacts = [];
+    let currentStationIndex = -1;
+    let visitedSet = new Set();
+
+    // Kontrol Kamera & Gerak
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let cameraYaw = 0;
+    let cameraPitch = -0.05;
+    let cameraTargetPos = new THREE.Vector3(0, 2.5, 0);
+    let cameraCurrentPos = new THREE.Vector3(0, 2.5, 0);
+    let isAutoMoving = false;
+    const keysPressed = {};
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    function init3D() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x160f0a);
+      scene.fog = new THREE.FogExp2(0x160f0a, 0.022);
+
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.copy(cameraCurrentPos);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      buildMuseumArchitecture();
+      buildCenterMandalaMonument();
+      buildAllExhibitStands();
+      setupLights();
+      setupEvents();
+    }
+
+    // Membuat tekstur kanvas prosedural untuk lantai batu candi & papan nama
+    function createStoneTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#29221c';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Pola ubin batu andesit
+      ctx.strokeStyle = '#1a1410';
+      ctx.lineWidth = 4;
+      const step = 64;
+      for (let x = 0; x <= 512; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+      }
+      for (let y = 0; y <= 512; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+      }
+      // Bintik tekstur batu alami
+      for (let i = 0; i < 1800; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,235,200,0.03)' : 'rgba(0,0,0,0.12)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(14, 14);
+      return tex;
+    }
+
+    function createLabelTexture(badgeText, titleText) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 160;
+      const ctx = canvas.getContext('2d');
+
+      // Latar belakang papan kayu/emas
+      ctx.fillStyle = '#261409';
+      ctx.fillRect(0, 0, 512, 160);
+
+      // Bingkai emas
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, 496, 144);
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 22px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(badgeText.toUpperCase(), 256, 56);
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.fillText(titleText, 256, 112);
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function buildMuseumArchitecture() {
+      // Lantai Aula Melingkar
+      const floorGeo = new THREE.CircleGeometry(21, 64);
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: createStoneTexture(),
+        roughness: 0.85,
+        metalness: 0.1
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // Karpet Jalur Emas Melingkar menghubungkan 8 stan
+      const ringGeo = new THREE.RingGeometry(12.2, 13.8, 64);
+      const ringMat = new THREE.MeshStandardMaterial({
+        color: 0x78350f,
+        roughness: 0.7,
+        side: THREE.DoubleSide
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.02;
+      scene.add(ring);
+
+      // Dinding Melingkar Aula Museum
+      const wallGeo = new THREE.CylinderGeometry(20.5, 20.5, 9, 48, 1, true);
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: 0x24170f,
+        roughness: 0.9,
+        side: THREE.BackSide
+      });
+      const wall = new THREE.Mesh(wallGeo, wallMat);
+      wall.position.y = 4.5;
+      scene.add(wall);
+
+      // 16 Pilar Klasik di Tepian Dinding
+      const pillarGeo = new THREE.BoxGeometry(0.9, 8.5, 0.9);
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.7 });
+      for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2;
+        const px = Math.cos(angle) * 19.6;
+        const pz = Math.sin(angle) * 19.6;
+        const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+        pillar.position.set(px, 4.25, pz);
+        pillar.lookAt(0, 4.25, 0);
+        scene.add(pillar);
+      }
+
+      // Kubah Langit-langit Museum
+      const domeGeo = new THREE.SphereGeometry(20.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+      const domeMat = new THREE.MeshStandardMaterial({
+        color: 0x1c110a,
+        roughness: 0.9,
+        side: THREE.BackSide
+      });
+      const dome = new THREE.Mesh(domeGeo, domeMat);
+      dome.position.y = 8.8;
+      scene.add(dome);
+    }
+
+    function buildCenterMandalaMonument() {
+      // Monumen Surya Majapahit di Tengah Aula
+      const group = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 2.6, 0.5, 32),
+        new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.6 })
+      );
+      base.position.y = 0.25;
+      group.add(base);
+
+      const sunCore = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.85, 1),
+        new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          emissive: 0xb45309,
+          emissiveIntensity: 0.45,
+          metalness: 0.8,
+          roughness: 0.2
+        })
+      );
+      sunCore.position.y = 2.2;
+      group.add(sunCore);
+      animatedArtifacts.push({ mesh: sunCore, baseY: 2.2, speed: 0.8, rotSpeed: 0.01 });
+
+      // Cincin Mandala berputar
+      const mandalaRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.35, 0.06, 16, 48),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.8, roughness: 0.2 })
+      );
+      mandalaRing.position.y = 2.2;
+      mandalaRing.rotation.x = Math.PI / 3;
+      group.add(mandalaRing);
+      animatedArtifacts.push({ mesh: mandalaRing, baseY: 2.2, speed: 0, rotSpeed: -0.015 });
+
+      scene.add(group);
+    }
+
+    // Membangun objek 3D unik untuk tiap stan sejarah
+    function createArtifactMesh(type, accentColor) {
+      const group = new THREE.Group();
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6b6259, roughness: 0.85 });
+      const brickMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.8 });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: accentColor,
+        emissiveIntensity: 0.25,
+        metalness: 0.75,
+        roughness: 0.25
+      });
+
+      if (type === 'globe_scroll') {
+        // Bola dunia jalur maritim + cincin angin muson
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.75, 24, 24), goldMat);
+        const orbit = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.05, 12, 36), stoneMat);
+        orbit.rotation.x = Math.PI / 2.5;
+        group.add(globe, orbit);
+      } else if (type === 'yupa') {
+        // 3 Tiang Batu Prasasti Yupa Kutai
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.5, 0.28), stoneMat);
+        const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.25, 0.25), stoneMat);
+        p2.position.set(-0.55, -0.1, 0.1);
+        p2.rotation.z = 0.08;
+        const p3 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.2, 0.25), stoneMat);
+        p3.position.set(0.55, -0.12, -0.1);
+        p3.rotation.z = -0.06;
+        group.add(p1, p2, p3);
+      } else if (type === 'prasasti_footprint') {
+        // Batu Prasasti Ciaruteun & Tugu
+        const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 1), stoneMat);
+        boulder.scale.set(1.1, 0.8, 0.9);
+        const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 20), goldMat);
+        badge.rotation.x = Math.PI / 3;
+        badge.position.set(0, 0.35, 0.55);
+        group.add(boulder, badge);
+      } else if (type === 'ship_monument') {
+        // Miniatur Kapal Maritim Sriwijaya
+        const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.2, 1.5, 12), brickMat);
+        hull.rotation.z = Math.PI / 2;
+        hull.scale.set(0.7, 1, 1.2);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 8), stoneMat);
+        mast.position.y = 0.6;
+        const sail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.85, 0.95), goldMat);
+        sail.position.set(0, 0.65, 0);
+        group.add(hull, mast, sail);
+      } else if (type === 'candi_muaro_jambi') {
+        // Candi Bata Merah Khas Kompleks Muaro Jambi
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 1.5), brickMat);
+        b1.position.y = -0.45;
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 1.1), brickMat);
+        b2.position.y = 0.0;
+        const b3 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.7), brickMat);
+        b3.position.y = 0.45;
+        const stupaTop = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.5, 16), goldMat);
+        stupaTop.position.y = 0.9;
+        group.add(b1, b2, b3, stupaTop);
+      } else if (type === 'borobudur_stupa') {
+        // Stupa Berlubang Borobudur
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.3, 24), stoneMat);
+        base.position.y = -0.45;
+        const bell = new THREE.Mesh(new THREE.SphereGeometry(0.65, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), stoneMat);
+        bell.position.y = -0.3;
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.7, 16), goldMat);
+        spire.position.y = 0.65;
+        group.add(base, bell, spire);
+      } else if (type === 'singasari_statue') {
+        // Candi Menara Ramping Khas Jawa Timur (Singasari)
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.45, 1.2), stoneMat);
+        foot.position.y = -0.45;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.8, 0.85), stoneMat);
+        body.position.y = 0.15;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.85, 4), goldMat);
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 0.95;
+        group.add(foot, body, roof);
+      } else {
+        // Surya Majapahit & Gapura Bajang Ratu
+        const sun = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), goldMat);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 12, 32), brickMat);
+        group.add(sun, halo);
+      }
+
+      return group;
+    }
+
+    function buildAllExhibitStands() {
+      EXHIBITS.forEach((exhibit) => {
+        const standGroup = new THREE.Group();
+        standGroup.position.set(exhibit.position.x, 0, exhibit.position.z);
+        standGroup.lookAt(0, 0, 0);
+
+        // Alas Pedestal Batu
+        const pedestal = new THREE.Mesh(
+          new THREE.BoxGeometry(2.4, 1.2, 1.8),
+          new THREE.MeshStandardMaterial({ color: 0x2e2118, roughness: 0.7 })
+        );
+        pedestal.position.y = 0.6;
+        pedestal.castShadow = true;
+        pedestal.receiveShadow = true;
+        standGroup.add(pedestal);
+
+        // Lis Emas Pedestal
+        const trim = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 0.1, 1.9),
+          new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7, roughness: 0.3 })
+        );
+        trim.position.y = 1.22;
+        standGroup.add(trim);
+
+        // Papan Nama Stan di Bagian Depan Pedestal
+        const signTex = createLabelTexture(exhibit.badge, exhibit.shortName);
+        const signMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.1, 0.65),
+          new THREE.MeshBasicMaterial({ map: signTex })
+        );
+        signMesh.position.set(0, 0.65, 0.92);
+        standGroup.add(signMesh);
+
+        // Objek Artefak 3D di Atas Pedestal
+        const artifact = createArtifactMesh(exhibit.artifactType, exhibit.color);
+        artifact.position.y = 2.15;
+        standGroup.add(artifact);
+        animatedArtifacts.push({ mesh: artifact, baseY: 2.15, speed: 1.5, rotSpeed: 0.008 });
+
+        // Hitbox Tak Terlihat untuk Memudahkan Klik/Sentuh
+        const hitbox = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 3.2, 2.4),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitbox.position.y = 1.6;
+        hitbox.userData = { exhibitId: exhibit.id, title: exhibit.title };
+        standGroup.add(hitbox);
+        interactiveMeshes.push(hitbox);
+
+        // Lampu Sorot Khusus Tiap Stan
+        const spot = new THREE.PointLight(0xffedd5, 1.1, 9);
+        spot.position.set(0, 4.2, 1.2);
+        standGroup.add(spot);
+
+        scene.add(standGroup);
+      });
+    }
+
+    function setupLights() {
+      const ambient = new THREE.AmbientLight(0xffedd5, 0.65);
+      scene.add(ambient);
+
+      const centerLight = new THREE.PointLight(0xfbbf24, 1.6, 28);
+      centerLight.position.set(0, 7.5, 0);
+      scene.add(centerLight);
+    }
+
+    // =========================================================================
+    // 3. INTERAKSI UI, TUR OTOMATIS, DAN KUIS
+    // =========================================================================
+    function renderStationPills() {
+      const container = document.getElementById('station-pills');
+      container.innerHTML = '';
+      EXHIBITS.forEach((ex, idx) => {
+        const btn = document.createElement('button');
+        const isActive = idx === currentStationIndex;
+        const isVisited = visitedSet.has(idx);
+        btn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
+          isActive
+            ? 'bg-amber-500 text-stone-950 shadow-md'
+            : isVisited
+            ? 'bg-amber-900/50 text-amber-200 border border-amber-500/40'
+            : 'bg-stone-800/90 text-amber-200/75 hover:bg-stone-700'
+        }`;
+        btn.innerHTML = `<span>${idx + 1}. ${ex.shortName}</span>${isVisited ? '<span class="text-[10px]">✓</span>' : ''}`;
+        btn.onclick = () => focusOnExhibit(idx);
+        container.appendChild(btn);
+      });
+    }
+
+    function focusOnExhibit(index) {
+      if (index < 0) index = EXHIBITS.length - 1;
+      if (index >= EXHIBITS.length) index = 0;
+
+      currentStationIndex = index;
+      const ex = EXHIBITS[index];
+      visitedSet.add(index);
+
+      // Update penghitung progres
+      document.getElementById('visited-counter').textContent = `${visitedSet.size} / ${EXHIBITS.length}`;
+      renderStationPills();
+
+      // Gerakkan kamera menuju stan pilihan
+      cameraTargetPos.set(ex.cameraOffset.x, ex.cameraOffset.y, ex.cameraOffset.z);
+      isAutoMoving = true;
+
+      // Hitung arah pandang kamera langsung ke artefak
+      const dx = ex.position.x - ex.cameraOffset.x;
+      const dz = ex.position.z - ex.cameraOffset.z;
+      cameraYaw = Math.atan2(-dx, -dz);
+      cameraPitch = -0.04;
+
+      // Tampilkan Panel Informasi Detail
+      openInfoPanel(ex);
+    }
+
+    function openInfoPanel(ex) {
+      document.getElementById('panel-badge').textContent = ex.badge;
+      document.getElementById('panel-title').textContent = ex.title;
+      document.getElementById('panel-subtitle').textContent = ex.subtitle;
+
+      const highlightsHTML = ex.highlights.map(item => `
+        <div class="p-3 rounded-xl bg-stone-900/90 border border-amber-500/25">
+          <p class="font-bold text-amber-300 text-xs uppercase tracking-wide mb-1">${item.label}</p>
+          <p class="text-amber-100/90 text-xs sm:text-sm leading-relaxed">${item.desc}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('panel-body').innerHTML = `
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-amber-950/60 border border-amber-500/30">
+            <span class="text-amber-400/80 block text-[10px] uppercase font-bold">Masa Kejayaan</span>
+            <span class="font-semibold text-amber-100">${ex.era}</span>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amber-950/60 border border-amber-500/30">
+            <span class="text-amber-400/80 block text-[10px] uppercase font-bold">Lokasi Pusat</span>
+            <span class="font-semibold text-amber-100">${ex.location}</span>
+          </div>
+        </div>
+
+        <p class="text-amber-100 leading-relaxed">${ex.summary}</p>
+
+        <div class="space-y-2.5">
+          <h4 class="font-heritage text-xs font-bold uppercase tracking-wider text-amber-400">Fakta Kunci & Peninggalan</h4>
+          ${highlightsHTML}
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-gradient-to-r from-amber-900/50 to-stone-900 border-l-4 border-amber-400">
+          <p class="text-[11px] font-bold uppercase text-amber-300 mb-0.5">💡 Makna & Pelajaran Sejarah</p>
+          <p class="text-xs sm:text-sm italic text-amber-100">${ex.keyTakeaway}</p>
+        </div>
+      `;
+
+      const panel = document.getElementById('info-panel');
+      panel.classList.remove('translate-x-[120%]');
+      panel.classList.add('translate-x-0');
+    }
+
+    function closeInfoPanel() {
+      const panel = document.getElementById('info-panel');
+      panel.classList.remove('translate-x-0');
+      panel.classList.add('translate-x-[120%]');
+    }
+
+    // =========================================================================
+    // 4. EVENT LISTENERS (MOUSE, TOUCH, KEYBOARD, RESIZE)
+    // =========================================================================
+    function setupEvents() {
+      const domEl = renderer.domElement;
+
+      // Pointer Down (Mouse & Touch)
+      let downPos = { x: 0, y: 0 };
+      domEl.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        isAutoMoving = false;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        downPos = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (isDragging) {
+          const dx = e.clientX - prevPointer.x;
+          const dy = e.clientY - prevPointer.y;
+          cameraYaw -= dx * 0.0045;
+          cameraPitch = Math.max(-0.55, Math.min(0.55, cameraPitch - dy * 0.0035));
+          prevPointer = { x: e.clientX, y: e.clientY };
+          return;
+        }
+
+        // Raycasting hover untuk menampilkan tooltip nama stan
+        pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(interactiveMeshes);
+        const hintEl = document.getElementById('hover-hint');
+        if (hits.length > 0) {
+          document.getElementById('hover-title').textContent = hits[0].object.userData.title;
+          hintEl.classList.remove('opacity-0');
+          domEl.style.cursor = 'pointer';
+        } else {
+          hintEl.classList.add('opacity-0');
+          domEl.style.cursor = 'grab';
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        // Jika klik singkat (bukan geser kamera), cek apakah mengklik stan pameran
+        if (dist < 6) {
+          pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+          pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObjects(interactiveMeshes);
+          if (hits.length > 0) {
+            focusOnExhibit(hits[0].object.userData.exhibitId);
+          }
+        }
+      });
+
+      // Keyboard WASD / Arrow Keys
+      window.addEventListener('keydown', (e) => {
+        keysPressed[e.key.toLowerCase()] = true;
+        if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) {
+          isAutoMoving = false;
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        keysPressed[e.key.toLowerCase()] = false;
+      });
+
+      // Resize Responsif
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Tombol-tombol UI
+      document.getElementById('btn-enter-museum').addEventListener('click', () => {
+        document.getElementById('welcome-screen').classList.add('hidden');
+        document.getElementById('hud-top').classList.remove('hidden');
+        document.getElementById('hud-bottom').classList.remove('hidden');
+        renderStationPills();
+        focusOnExhibit(0); // Langsung arahkan ke Stan 1 saat mulai
+      });
+
+      document.getElementById('btn-close-panel').addEventListener('click', closeInfoPanel);
+      document.getElementById('btn-prev-stan').addEventListener('click', () => focusOnExhibit(currentStationIndex - 1));
+      document.getElementById('btn-next-stan').addEventListener('click', () => focusOnExhibit(currentStationIndex + 1));
+      document.getElementById('panel-prev-btn').addEventListener('click', () => focusOnExhibit(currentStationIndex - 1));
+      document.getElementById('panel-next-btn').addEventListener('click', () => focusOnExhibit(currentStationIndex + 1));
+
+      // Kuis Modal
+      document.getElementById('btn-open-quiz').addEventListener('click', openQuizModal);
+      document.getElementById('btn-close-quiz').addEventListener('click', () => {
+        document.getElementById('quiz-modal').classList.add('hidden');
+        document.getElementById('quiz-modal').classList.remove('flex');
+      });
+      document.getElementById('btn-submit-quiz').addEventListener('click', gradeQuiz);
+    }
+
+    function openQuizModal() {
+      const container = document.getElementById('quiz-content');
+      container.innerHTML = QUIZ_QUESTIONS.map((item, qIdx) => `
+        <div class="p-3.5 rounded-xl bg-stone-950 border border-amber-500/30">
+          <p class="font-semibold text-amber-100 mb-2.5 leading-snug">${item.q}</p>
+          <div class="space-y-1.5">
+            ${item.options.map((opt, oIdx) => `
+              <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-amber-950/40 cursor-pointer border border-transparent transition" id="q-${qIdx}-opt-${oIdx}">
+                <input type="radio" name="quiz-${qIdx}" value="${oIdx}" class="mt-1 accent-amber-500">
+                <span class="text-xs sm:text-sm text-amber-200/90">${opt}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('quiz-score-text').textContent = 'Pilih jawaban terbaik untuk setiap soal.';
+      document.getElementById('quiz-modal').classList.remove('hidden');
+      document.getElementById('quiz-modal').classList.add('flex');
+    }
+
+    function gradeQuiz() {
+      let score = 0;
+      QUIZ_QUESTIONS.forEach((item, qIdx) => {
+        const selected = document.querySelector(`input[name="quiz-${qIdx}"]:checked`);
+        item.options.forEach((_, oIdx) => {
+          const lbl = document.getElementById(`q-${qIdx}-opt-${oIdx}`);
+          lbl.classList.remove('bg-emerald-950/70', 'border-emerald-500', 'bg-red-950/70', 'border-red-500');
+          if (oIdx === item.answer) {
+            lbl.classList.add('bg-emerald-950/70', 'border-emerald-500');
+          } else if (selected && parseInt(selected.value) === oIdx) {
+            lbl.classList.add('bg-red-950/70', 'border-red-500');
+          }
+        });
+        if (selected && parseInt(selected.value) === item.answer) {
+          score++;
+        }
+      });
+
+      const finalScore = Math.round((score / QUIZ_QUESTIONS.length) * 100);
+      document.getElementById('quiz-score-text').innerHTML = `Skor Kamu: <span class="text-amber-400 font-bold text-sm">${finalScore}/100</span> (${score} dari ${QUIZ_QUESTIONS.length} benar)`;
+    }
+
+    // =========================================================================
+    // 5. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      // Animasi artefak mengambang & berputar perlahan
+      animatedArtifacts.forEach((item) => {
+        if (item.speed > 0) {
+          item.mesh.position.y = item.baseY + Math.sin(elapsed * item.speed) * 0.08;
+        }
+        item.mesh.rotation.y += item.rotSpeed;
+      });
+
+      // Gerak kamera manual dengan WASD / Panah
+      const moveSpeed = 0.14;
+      const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+      const right = new THREE.Vector3(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
+
+      if (keysPressed['w'] || keysPressed['arrowup']) cameraCurrentPos.addScaledVector(forward, moveSpeed);
+      if (keysPressed['s'] || keysPressed['arrowdown']) cameraCurrentPos.addScaledVector(forward, -moveSpeed);
+      if (keysPressed['a'] || keysPressed['arrowleft']) cameraCurrentPos.addScaledVector(right, -moveSpeed);
+      if (keysPressed['d'] || keysPressed['arrowright']) cameraCurrentPos.addScaledVector(right, moveSpeed);
+
+      // Batasi agar pengunjung tetap di dalam aula museum
+      const distFromCenter = Math.hypot(cameraCurrentPos.x, cameraCurrentPos.z);
+      if (distFromCenter > 17.5) {
+        const ratio = 17.5 / distFromCenter;
+        cameraCurrentPos.x *= ratio;
+        cameraCurrentPos.z *= ratio;
+      }
+
+      // Perpindahan kamera halus (smooth lerp) saat klik tombol tur stan
+      if (isAutoMoving) {
+        cameraCurrentPos.lerp(cameraTargetPos, 0.06);
+        if (cameraCurrentPos.distanceTo(cameraTargetPos) < 0.05) {
+          isAutoMoving = false;
+        }
+      }
+
+      camera.position.copy(cameraCurrentPos);
+
+      // Update orientasi pandangan kamera
+      const euler = new THREE.Euler(cameraPitch, cameraYaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      init3D();
+      animate();
+    };
+  </script>
+</body>
+</html>
